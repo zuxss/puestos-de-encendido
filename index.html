@@ -216,6 +216,7 @@ async function iniciar() {
   ley.addTo(mapa);
 
   mapaAlta.on('click', e => ponerMarcaAlta(e.latlng.lat, e.latlng.lng));
+  $('#fPuesto [name=coords]').addEventListener('input', resetAviso);
   $('#fPuesto [name=coords]').addEventListener('change', e => {
     const c = leerCoords(e.target.value);
     if (c) { ponerMarcaAlta(...c); mapaAlta.setView(c, 17); }
@@ -289,7 +290,20 @@ function leerCoords(txt) {
   const lat = +m[1], lng = +m[2];
   return Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? [lat, lng] : null;
 }
+// Aviso de puestos cercanos: al cambiar la ubicación hay que volver a confirmar.
+const RADIO_AVISO = 50; // metros
+function resetAviso() {
+  const f = $('#fPuesto'); delete f.dataset.confirmado;
+  f.querySelector('button').textContent = 'Guardar puesto';
+}
+function cercanos(lat, lng) {
+  return puestos.map(p => ({ ...p, d: mapa.distance([lat, lng], [p.lat, p.lng]) }))
+    .filter(p => p.d <= RADIO_AVISO).sort((a, b) => a.d - b.d);
+}
+function verPuesto(id) { document.querySelector('[data-vista=vMapa]').click(); verDetalle(id); }
+
 function ponerMarcaAlta(lat, lng) {
+  resetAviso();
   marcaAlta ? marcaAlta.setLatLng([lat, lng]) : (marcaAlta = L.marker([lat, lng]).addTo(mapaAlta));
   $('#fPuesto [name=coords]').value = `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
 }
@@ -314,6 +328,16 @@ $('#fPuesto').onsubmit = async e => {
   e.preventDefault();
   const f = e.target, c = leerCoords(f.coords.value);
   if (!c) return msg(f, 'La ubicación no es válida. Usá el formato "lat, lng".');
+  const cerca = cercanos(...c);
+  if (cerca.length && !f.dataset.confirmado) {
+    const m = f.querySelector('.msg'); m.className = 'msg err';
+    m.innerHTML = `<b>Hay ${cerca.length} puesto${cerca.length > 1 ? 's' : ''} a menos de ${RADIO_AVISO} m. ¿Es alguno de estos?</b><ul style="margin:4px 0">` +
+      cerca.map(p => `<li><a href="#" onclick="verPuesto('${esc(p.id)}');return false">${esc(p.id)}</a> · ${esc(p.direccion)} · ${Math.round(p.d)} m</li>`).join('') +
+      '</ul>Si es un puesto distinto, tocá <b>Guardar igual</b>.';
+    f.dataset.confirmado = '1';
+    f.querySelector('button').textContent = 'Guardar igual';
+    return;
+  }
   f.querySelector('button').disabled = true;
   try {
     const { data, error } = await sb.from('puestos')
@@ -326,7 +350,7 @@ $('#fPuesto').onsubmit = async e => {
       catch (err) { aviso = ` (la foto no se subió: ${err.message}; podés subirla desde el detalle)`; }
     }
     msg(f, `Puesto creado: ${data.id}${aviso}`, true);
-    f.reset(); marcaAlta?.remove(); marcaAlta = null;
+    f.reset(); resetAviso(); marcaAlta?.remove(); marcaAlta = null;
     await cargarPuestos();
   } catch (err) { msg(f, 'No se pudo guardar: ' + err.message); }
   f.querySelector('button').disabled = false;
