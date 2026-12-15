@@ -157,3 +157,10 @@ create view zonas_geo with (security_invoker = true) as
 select codigo, nombre, extensions.st_asgeojson(geom)::json as geojson from zonas;
 
 grant select on puestos_mapa, zonas_geo to authenticated;
+
+-- ── Vista pública (sin login): mapa, listado e intervenciones. Solo lectura ──
+-- No incluye fotos (el bucket sigue privado) ni la tabla de operarios (nombres).
+create policy publico on zonas          for select to anon using (true);
+create policy publico on puestos        for select to anon using (true);
+create policy publico on intervenciones for select to anon using (true);
+grant select on zonas, puestos, intervenciones, zonas_geo, puestos_mapa to anon;
