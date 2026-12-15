@@ -166,3 +166,18 @@ create policy publico on intervenciones for select to anon using (true);
 grant select on zonas, puestos, intervenciones, zonas_geo, puestos_mapa to anon;
 create policy "fotos publico lectura" on storage.objects for select to anon
   using (bucket_id = 'fotos');
+
+-- ── Endurecimiento (chequeo de seguridad 2026-12-15) ─────────
+-- Quita permisos de más que Supabase da por defecto (TRUNCATE salta RLS).
+revoke truncate, trigger, references on all tables in schema public from anon, authenticated;
+-- Tablas nuevas: sin permisos para anon/authenticated hasta darlos explícitamente.
+alter default privileges in schema public revoke all on tables from anon, authenticated;
+alter default privileges in schema public revoke all on functions from anon, authenticated, public;
+-- Funciones de trigger: nadie las llama directamente.
+revoke execute on function generar_id_puesto(), id_fijo(), aplicar_estado() from anon, authenticated, public;
+
+-- Fotos: con login se suben y reemplazan, pero no se borran.
+drop policy "fotos internos" on storage.objects;
+create policy "fotos internos leer"   on storage.objects for select to authenticated using (bucket_id = 'fotos');
+create policy "fotos internos subir"  on storage.objects for insert to authenticated with check (bucket_id = 'fotos');
+create policy "fotos internos cambiar" on storage.objects for update to authenticated using (bucket_id = 'fotos') with check (bucket_id = 'fotos');
