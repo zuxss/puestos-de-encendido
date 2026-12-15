@@ -263,13 +263,13 @@ async function verDetalle(id) {
       <button onclick="$('#detalle').classList.remove('on');mapa.invalidateSize()">✕</button></div>
     <p>${esc(p.direccion)}<br><span class="dot" style="display:inline-block;background:${ESTADOS[p.estado]}"></span> <b>${esc(p.estado)}</b>
     <br><small>${p.lat.toFixed(6)}, ${p.lng.toFixed(6)} · <a target="_blank" href="https://www.google.com/maps?q=${p.lat},${p.lng}">Google Maps</a></small></p>
-    <div class="solo-edit"><img id="detFoto" alt="${p.foto ? 'Cargando foto…' : 'Sin foto'}">
-    <label class="btn" style="display:block;text-align:center;margin:6px 0;border-radius:4px">${p.foto ? 'Cambiar foto' : 'Subir foto'}
+    <img id="detFoto" alt="${p.foto ? 'Cargando foto…' : 'Sin foto'}">
+    <div class="solo-edit"><label class="btn" style="display:block;text-align:center;margin:6px 0;border-radius:4px">${p.foto ? 'Cambiar foto' : 'Subir foto'}
       <input type="file" accept="image/*" hidden id="detNuevaFoto"></label>
     <button class="btn" style="width:100%" id="detInterv">Cargar intervención</button></div>
     <h3>Historial</h3><div id="detHist">Cargando…</div>`;
   mapa.invalidateSize();
-  if (p.foto && document.body.classList.contains('edit')) sb.storage.from('fotos').createSignedUrl(p.foto, 3600).then(({ data }) => { if (data) $('#detFoto').src = data.signedUrl; });
+  if (p.foto) sb.storage.from('fotos').createSignedUrl(p.foto, 3600).then(({ data }) => { if (data) $('#detFoto').src = data.signedUrl; });
   $('#detNuevaFoto').onchange = async e => {
     try { await subirFoto(p.id, e.target.files[0]); await cargarPuestos(); verDetalle(p.id); }
     catch (err) { alert('No se pudo subir la foto: ' + err.message); }
