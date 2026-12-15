@@ -150,7 +150,7 @@ $('#login').onsubmit = async e => {
 $('#salir').onclick = () => sb.auth.signOut();
 // Sin login: vista pública de solo lectura (mapa, listado e intervenciones). "Ingresar" muestra el login.
 $('#ingresar').onclick = () => {
-  document.querySelectorAll('.vista').forEach(v => v.classList.remove('on'));
+  document.querySelectorAll('.vista, header [data-vista]').forEach(v => v.classList.remove('on'));
   $('#login').style.display = 'grid';
 };
 
@@ -264,7 +264,7 @@ async function verDetalle(id) {
       <button onclick="$('#detalle').classList.remove('on');mapa.invalidateSize()">✕</button></div>
     <p>${esc(p.direccion)}<br><span class="dot" style="display:inline-block;background:${ESTADOS[p.estado]}"></span> <b>${esc(p.estado)}</b>
     <br><small>${p.lat.toFixed(6)}, ${p.lng.toFixed(6)} · <a target="_blank" href="https://www.google.com/maps?q=${p.lat},${p.lng}">Google Maps</a></small></p>
-    <img id="detFoto" alt="${p.foto ? 'Cargando foto…' : 'Sin foto'}">
+    ${p.foto ? '<img id="detFoto" alt="Cargando foto…">' : '<p class="hint">Sin foto</p>'}
     <div class="solo-edit"><label class="btn" style="display:block;text-align:center;margin:6px 0;border-radius:4px">${p.foto ? 'Cambiar foto' : 'Subir foto'}
       <input type="file" accept="image/*" hidden id="detNuevaFoto"></label>
     <button class="btn" style="width:100%" id="detInterv">Cargar intervención</button></div>
