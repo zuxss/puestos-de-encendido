@@ -46,6 +46,8 @@
   header .sp { flex: 1; }
   #usuario { color: var(--chapa); font-size: 13px; margin-right: 8px; }
   #ingresar, #salir { background: none; border: 1px solid var(--lesko); color: var(--lesko); border-radius: 3px; padding: 5px 14px; font-weight: 600; }
+  .mi-pos svg { width: 30px; height: 30px; display: block; transition: transform .25s; filter: drop-shadow(0 1px 2px #0006); }
+  .centrar-mi a { font-size: 20px; line-height: 30px; }
   #instalar { margin: 10px 12px 0; width: calc(100% - 24px); }
   #ingresar:hover, #salir:hover { background: var(--lesko); color: var(--blanco); }
   #verLista { display: none; }
@@ -303,6 +305,7 @@ async function iniciar() {
     id === 'mapa' ? (mapa = m) : (mapaAlta = m);
   }
   capaPuestos = L.layerGroup().addTo(mapa);
+  if (/Android/i.test(navigator.userAgent)) seguirMiPosicion();
 
   const zonas = (await sb.from('zonas_geo').select('*')).data ?? [];
   for (const z of zonas) {
@@ -533,6 +536,33 @@ $('#fInterv').onsubmit = async e => {
 };
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 // Chrome avisa cuando la app se puede instalar; mostramos el botón solo entonces.
+// ── Mi posición (solo celular): flecha azul que gira según la brújula ──
+function seguirMiPosicion() {
+  const flecha = L.divIcon({ className: 'mi-pos', iconSize: [30, 30], iconAnchor: [15, 15],
+    html: '<svg viewBox="0 0 30 30"><path d="M15 2 L26 27 L15 21 L4 27 Z" fill="#1a73e8" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg>' });
+  let marca, circulo, centrado = false, ultima, brujula = false;
+  const girar = grados => { const svg = marca?.getElement()?.querySelector('svg'); if (svg && grados != null) svg.style.transform = `rotate(${grados}deg)`; };
+  navigator.geolocation?.watchPosition(({ coords: c }) => {
+    ultima = [c.latitude, c.longitude];
+    if (!marca) {
+      marca = L.marker(ultima, { icon: flecha, interactive: false, zIndexOffset: 1000 }).addTo(mapa);
+      circulo = L.circle(ultima, { radius: c.accuracy, color: '#1a73e8', weight: 1, fillOpacity: .1, interactive: false }).addTo(mapa);
+    } else { marca.setLatLng(ultima); circulo.setLatLng(ultima).setRadius(c.accuracy); }
+    if (!centrado) { mapa.setView(ultima, 17); centrado = true; }
+    if (!brujula && c.heading != null && !isNaN(c.heading)) girar(c.heading); // sin brújula: rumbo al moverse
+  }, () => {}, { enableHighAccuracy: true, maximumAge: 5000 });
+  // Brújula del teléfono (Android): alpha cuenta en sentido antihorario desde el norte
+  addEventListener('deviceorientationabsolute', e => { if (e.alpha != null) { brujula = true; girar(360 - e.alpha); } });
+  const boton = L.control({ position: 'topleft' });
+  boton.onAdd = () => {
+    const d = L.DomUtil.create('div', 'leaflet-bar centrar-mi');
+    d.innerHTML = '<a href="#" role="button" title="Centrar en mi posición" aria-label="Centrar en mi posición">◎</a>';
+    d.onclick = e => { e.preventDefault(); if (ultima) mapa.setView(ultima, Math.max(mapa.getZoom(), 17)); };
+    return d;
+  };
+  boton.addTo(mapa);
+}
+
 let pedidoInstalar;
 // Solo en celulares Android: en la compu no se ofrece.
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); pedidoInstalar = e; $('#instalar').hidden = !/Android/i.test(navigator.userAgent); });
