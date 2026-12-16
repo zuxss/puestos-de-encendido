@@ -105,7 +105,9 @@
   form button[type=submit], .btn { background: var(--lesko); color: var(--blanco); border: 0; border-radius: 3px; padding: 9px 12px; font-weight: 600; }
   form button[type=submit]:hover, .btn:hover { background: var(--lesko-hondo); }
   .btn-peligro { background: var(--blanco); color: #b91c1c; border: 1px solid #b91c1c; border-radius: 3px; padding: 8px 12px; font-weight: 600; }
-  #fEditar { display: none; gap: 8px; width: auto; padding: 14px; } #fEditar.on { display: grid; }
+  #detalle form { width: auto; padding: 14px; }
+  #detalle #fInterv h2, #detalle #fInterv .campo-puesto { display: none; }
+  #fEditar { display: none; gap: 8px; } #fEditar.on { display: grid; }
   .btn-sec { background: var(--blanco); color: var(--lesko); border: 1px solid var(--lesko); border-radius: 3px; padding: 8px 12px; font-weight: 600; text-align: center; }
   form button[disabled] { opacity: .6; }
   #mapaAlta { height: 260px; border-radius: 3px; border: 1px solid var(--linea); }
@@ -184,9 +186,10 @@
       <div class="msg"></div>
     </form>
 
+    <span id="homeInterv" hidden></span>
     <form id="fInterv">
       <h2>Nueva intervención</h2>
-      <label>Puesto <input name="puesto" list="idsPuestos" required placeholder="N-001"></label>
+      <label class="campo-puesto">Puesto <input name="puesto" list="idsPuestos" required placeholder="N-001"></label>
       <datalist id="idsPuestos"></datalist>
       <label>Fecha <input name="fecha" type="date" required></label>
       <label>Operario <select name="operario" required></select></label>
@@ -225,7 +228,7 @@ let puestos = [], marcadores = {}, mapa, mapaAlta, marcaAlta, capaPuestos;
 
 // ── Pestañas ──────────────────────────────────────────────
 $('#verLista').onclick = () => { document.querySelector('[data-vista=vMapa]').click(); document.body.classList.toggle('ver-lista'); };
-document.querySelectorAll('header [data-vista]').forEach(b => b.onclick = () => {
+document.querySelectorAll('header [data-vista]').forEach(b => b.onclick = () => { devolverFormInterv();
   $('#login').style.display = 'none';
   document.querySelectorAll('header [data-vista]').forEach(x => x.classList.toggle('on', x === b));
   document.querySelectorAll('.vista').forEach(v => v.classList.toggle('on', v.id === b.dataset.vista));
@@ -352,7 +355,10 @@ function pintarLista() {
   });
 }
 
+// El formulario de intervención vive en "Cargar"; desde un puesto se muestra dentro de su tarjeta.
+function devolverFormInterv() { const f = $('#fInterv'); if (f.closest('#detalle')) $('#homeInterv').after(f); }
 async function verDetalle(id) {
+  devolverFormInterv();
   const p = puestos.find(x => x.id === id);
   document.querySelectorAll('.item').forEach(el => el.classList.toggle('sel', el.dataset.id === id));
   mapa.setView([p.lat, p.lng], Math.max(mapa.getZoom(), 16));
@@ -366,7 +372,7 @@ async function verDetalle(id) {
     ${p.foto ? `<img id="detFoto" alt="Foto del puesto ${esc(p.id)}">` : '<div class="sin-foto">Sin foto</div>'}
     <div class="solo-edit" style="display:grid;gap:8px"><label class="btn-sec">${p.foto ? 'Cambiar foto' : 'Subir foto'}
       <input type="file" accept="image/*" hidden id="detNuevaFoto"></label>
-    <button class="btn" id="detInterv">Cargar intervención</button>
+    <button class="btn" id="detInterv">Cargar intervención</button><div id="detIntervBox"></div>
     <button class="btn-sec" id="detEditar">Editar datos</button>
     <form id="fEditar"><label>Dirección <input name="direccion" required value="${esc(p.direccion)}"></label>
       <label>Estado <select name="estado">${optEstado(p.estado)}</select></label>
@@ -400,7 +406,11 @@ async function verDetalle(id) {
     if (error) return alert('No se pudo eliminar: ' + error.message);
     $('#detalle').classList.remove('on'); mapa.invalidateSize(); await cargarPuestos();
   };
-  $('#detInterv').onclick = () => { document.querySelector('[data-vista=vCargar]').click(); $('#fInterv [name=puesto]').value = p.id; };
+  $('#detInterv').onclick = () => {
+    const f = $('#fInterv'), box = $('#detIntervBox');
+    if (box.contains(f)) return devolverFormInterv();
+    f.querySelector('.msg').className = 'msg'; f.puesto.value = p.id; box.append(f); f.fecha.focus();
+  };
 
   const { data: hist } = await sb.from('intervenciones').select('*').eq('puesto_id', id).order('fecha', { ascending: false }).order('id', { ascending: false });
   $('#detHist').innerHTML = hist?.length ? `<table>${hist.map(i => `<tr><td>${fechaAR(i.fecha)}<br><b>${esc(i.operario)}</b></td>
@@ -495,7 +505,9 @@ $('#fInterv').onsubmit = async e => {
   if (error) return msg(f, 'No se pudo guardar: ' + error.message);
   msg(f, `Intervención guardada en ${id}.`, true);
   f.detalle.value = ''; f.estado_nuevo.value = '';
+  const enTarjeta = !!f.closest('#detalle');
   await cargarPuestos();
+  if (enTarjeta) verDetalle(id); // la tarjeta muestra el historial y el estado nuevos
 };
 </script>
 </body>
