@@ -2,58 +2,141 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<title>Puestos de Encendido</title>
+<title>Puestos de encendido · Lesko</title>
+<link rel="icon" href="logo-lesko.png">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
 <style>
+  /* Plano técnico de la red de alumbrado, en el azul de Lesko */
+  :root {
+    --lesko: #097CA9;        /* azul del logo */
+    --lesko-hondo: #0B3C55;  /* tinta: textos y títulos */
+    --papel: #F2F6F8;        /* fondo de plano */
+    --linea: #D3DEE5;        /* bordes y divisiones */
+    --chapa: #8A9BA8;        /* textos secundarios (galvanizado) */
+    --blanco: #FFFFFF;
+    --ok: #15803d; --err: #b42318;
+    --cond: 'Barlow Condensed', 'Barlow', sans-serif;
+  }
   * { box-sizing: border-box; }
-  body { margin: 0; font: 14px system-ui, sans-serif; color: #222; height: 100vh; display: flex; flex-direction: column; }
-  header { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: #1f2937; color: #fff; }
-  header h1 { font-size: 16px; margin: 0 16px 0 0; }
-  header button { background: none; border: 0; color: #cbd5e1; padding: 6px 10px; cursor: pointer; font-size: 14px; border-radius: 4px; }
-  header button.on { background: #374151; color: #fff; }
+  html, body { height: 100%; }
+  body { margin: 0; font: 15px/1.45 'Barlow', system-ui, sans-serif; color: var(--lesko-hondo); background: var(--papel);
+    display: flex; flex-direction: column; }
+  :focus-visible { outline: 2px solid var(--lesko); outline-offset: 2px; }
+  button { font: inherit; cursor: pointer; }
+
+  header { display: flex; align-items: center; gap: 4px; padding: 0 16px; height: 60px; background: var(--blanco);
+    border-bottom: 3px solid var(--lesko); flex: none; }
+  header .marca { display: flex; align-items: center; gap: 12px; margin-right: 20px; }
+  header .marca img { height: 30px; display: block; }
+  header .marca span { font: 600 17px var(--cond); letter-spacing: .01em; color: var(--lesko-hondo);
+    border-left: 1px solid var(--linea); padding-left: 12px; }
+  header nav { display: flex; height: 100%; }
+  header nav button { background: none; border: 0; border-bottom: 3px solid transparent; margin-bottom: -3px;
+    padding: 0 14px; color: var(--chapa); font-weight: 600; }
+  header nav button:hover { color: var(--lesko-hondo); }
+  header nav button.on { color: var(--lesko); border-bottom-color: var(--lesko-hondo); }
   header .sp { flex: 1; }
-  main { flex: 1; min-height: 0; }
+  #usuario { color: var(--chapa); font-size: 13px; margin-right: 8px; }
+  #ingresar, #salir { background: none; border: 1px solid var(--lesko); color: var(--lesko); border-radius: 3px; padding: 5px 14px; font-weight: 600; }
+  #ingresar:hover, #salir:hover { background: var(--lesko); color: var(--blanco); }
+  #verLista { display: none; }
+
+  main { flex: 1; min-height: 0; position: relative; }
   .vista { display: none; height: 100%; }
   .vista.on { display: flex; }
-  #lista { width: 360px; display: flex; flex-direction: column; border-right: 1px solid #ddd; }
-  #filtros { padding: 8px; display: grid; gap: 6px; grid-template-columns: 1fr 1fr; border-bottom: 1px solid #ddd; }
-  #filtros input { grid-column: 1 / -1; }
-  #items { overflow-y: auto; flex: 1; }
-  .item { padding: 8px 10px; border-bottom: 1px solid #eee; cursor: pointer; display: flex; gap: 8px; align-items: center; }
-  .item:hover, .item.sel { background: #eef2ff; }
-  .item b { min-width: 62px; }
-  .item small { color: #666; display: block; }
-  .dot { width: 12px; height: 12px; border-radius: 50%; flex: none; border: 1px solid #0003; }
-  #mapa { flex: 1; }
-  #detalle { width: 380px; border-left: 1px solid #ddd; overflow-y: auto; padding: 12px; display: none; }
-  #detalle.on { display: block; }
-  #detalle img { width: 100%; border-radius: 4px; background: #eee; min-height: 40px; }
-  #detalle table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 13px; }
-  #detalle td { border-top: 1px solid #eee; padding: 4px; vertical-align: top; }
-  .cargar { overflow-y: auto; padding: 16px; gap: 24px; align-items: flex-start; }
-  form { background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 6px; padding: 16px; width: 480px; display: grid; gap: 10px; }
-  form h2 { margin: 0; font-size: 16px; }
-  label { display: grid; gap: 3px; font-weight: 600; font-size: 13px; }
-  input, select, textarea, button { font: inherit; padding: 6px 8px; border: 1px solid #ccc; border-radius: 4px; }
-  form button[type=submit], .btn { background: #2563eb; color: #fff; border: 0; cursor: pointer; padding: 8px; }
-  form button[disabled] { opacity: .6; }
-  #mapaAlta { height: 260px; border-radius: 4px; }
-  .msg { font-size: 13px; min-height: 1em; }
-  .ok { color: #15803d; } .err { color: #b91c1c; }
-  .hint { font-weight: normal; color: #666; font-size: 12px; }
-  #login { margin: 15vh auto; }
   body:not(.edit) .solo-edit { display: none !important; }
-  .leyenda { background: #fff; padding: 6px 8px; border-radius: 4px; box-shadow: 0 1px 4px #0003; line-height: 1.6; font-size: 12px; }
+
+  /* Listado */
+  #lista { width: 340px; flex: none; display: flex; flex-direction: column; background: var(--blanco); border-right: 1px solid var(--linea); }
+  #filtros { padding: 12px; display: grid; gap: 8px; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--linea); }
+  #filtros input { grid-column: 1 / -1; }
+  #conteo { padding: 8px 14px 4px; color: var(--chapa); font-size: 13px; }
+  #items { overflow-y: auto; flex: 1; }
+  .item { padding: 10px 14px; border-bottom: 1px solid var(--papel); cursor: pointer; display: grid;
+    grid-template-columns: 12px 64px 1fr; gap: 10px; align-items: baseline; }
+  .item:hover { background: var(--papel); }
+  .item.sel { background: #E3F0F6; box-shadow: inset 3px 0 0 var(--lesko); }
+  .item b { font: 700 17px var(--cond); color: var(--lesko-hondo); }
+  .item small { color: var(--chapa); display: block; font-size: 12.5px; }
+  .vacio { padding: 24px 16px; color: var(--chapa); }
+  .vacio b { color: var(--lesko-hondo); display: block; margin-bottom: 4px; }
+  .dot { width: 11px; height: 11px; border-radius: 50%; flex: none; display: inline-block; box-shadow: 0 0 0 1px #0003; }
+
+  #mapa { flex: 1; background: var(--papel); }
+  .etiqueta-zona { background: none; border: 0; box-shadow: none; font: 700 15px var(--cond); color: var(--lesko);
+    letter-spacing: .04em; text-shadow: 0 0 3px #fff, 0 0 3px #fff; }
+  .etiqueta-zona::before { display: none; }
+  .leyenda { background: var(--blanco); padding: 8px 10px; border-radius: 3px; border: 1px solid var(--linea); line-height: 1.7; font-size: 12.5px; }
+
+  /* Detalle: el ID como la chapa pintada en el gabinete */
+  #detalle { width: 380px; flex: none; background: var(--blanco); border-left: 1px solid var(--linea); overflow-y: auto; display: none; }
+  #detalle.on { display: block; }
+  .chapa { background: var(--lesko); color: var(--blanco); padding: 18px 20px 14px; position: relative; }
+  .chapa .id { font: 700 64px/0.9 var(--cond); letter-spacing: .01em; }
+  .chapa .dir { font-weight: 500; margin-top: 6px; }
+  .chapa .cerrar { position: absolute; top: 10px; right: 10px; background: none; border: 0; color: var(--blanco); font-size: 20px; line-height: 1; padding: 4px 8px; }
+  .det-cuerpo { padding: 16px 20px; display: grid; gap: 12px; }
+  .estado { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; }
+  .coords { font-size: 13px; color: var(--chapa); }
+  .coords a { color: var(--lesko); }
+  #detalle img { width: 100%; border-radius: 3px; background: var(--papel); min-height: 40px; display: block; }
+  .sin-foto { border: 1px dashed var(--linea); border-radius: 3px; padding: 18px; text-align: center; color: var(--chapa); }
+  #detalle h3 { font: 700 18px var(--cond); margin: 8px 0 0; }
+  #detalle table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  #detalle td { border-top: 1px solid var(--linea); padding: 7px 4px; vertical-align: top; }
+  #detalle td:first-child { width: 86px; color: var(--chapa); }
+  #detalle td:first-child b { color: var(--lesko-hondo); }
+
+  /* Formularios */
+  .cargar { overflow-y: auto; padding: 24px; gap: 24px; align-items: flex-start; flex-wrap: wrap; }
+  form { background: var(--blanco); border: 1px solid var(--linea); border-top: 3px solid var(--lesko); border-radius: 3px;
+    padding: 20px; width: 480px; max-width: 100%; display: grid; gap: 12px; }
+  form h2 { margin: 0; font: 700 22px var(--cond); }
+  label { display: grid; gap: 4px; font-weight: 600; font-size: 13.5px; }
+  input, select, textarea { font: inherit; color: inherit; padding: 7px 9px; border: 1px solid var(--linea); border-radius: 3px; background: var(--blanco); }
+  input:focus, select:focus, textarea:focus { border-color: var(--lesko); outline: none; box-shadow: 0 0 0 3px #097CA933; }
+  form button[type=submit], .btn { background: var(--lesko); color: var(--blanco); border: 0; border-radius: 3px; padding: 9px 12px; font-weight: 600; }
+  form button[type=submit]:hover, .btn:hover { background: var(--lesko-hondo); }
+  .btn-sec { background: var(--blanco); color: var(--lesko); border: 1px solid var(--lesko); border-radius: 3px; padding: 8px 12px; font-weight: 600; text-align: center; }
+  form button[disabled] { opacity: .6; }
+  #mapaAlta { height: 260px; border-radius: 3px; border: 1px solid var(--linea); }
+  .msg:empty { display: none; }
+  .msg { font-size: 13.5px; padding: 9px 11px; border-radius: 3px; }
+  .ok { color: var(--ok); background: #EAF6EE; }
+  .err { color: var(--err); background: #FDF0EE; }
+  .err a { color: var(--err); font-weight: 700; }
+  .hint { font-weight: 400; color: var(--chapa); font-size: 12.5px; }
+  #login { margin: 12vh auto; width: 360px; }
+
+  /* Pantallas chicas: listado y detalle se abren sobre el mapa */
+  @media (max-width: 900px) {
+    header { padding: 0 10px; }
+    header .marca span, #usuario { display: none; }
+    header nav button { padding: 0 9px; }
+    #verLista { display: block; }
+    #lista { position: absolute; inset: 0 auto 0 0; width: min(340px, 88vw); z-index: 1000; transform: translateX(-100%); transition: transform .2s; box-shadow: 4px 0 16px #0B3C5526; }
+    body.ver-lista #lista { transform: none; }
+    #detalle { position: absolute; inset: auto 0 0 0; width: 100%; max-height: 70%; z-index: 1001; box-shadow: 0 -4px 16px #0B3C5526; }
+    .chapa .id { font-size: 48px; }
+    .cargar { padding: 12px; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
 <body>
 <header>
-  <h1>Puestos de Encendido</h1>
-  <button data-vista="vMapa" class="on">Mapa y listado</button>
-  <button data-vista="vCargar" class="solo-edit">Cargar</button>
+  <div class="marca"><img src="logo-lesko.png" alt="Lesko"><span>Puestos de encendido</span></div>
+  <nav>
+    <button id="verLista" aria-label="Mostrar listado">Listado</button>
+    <button data-vista="vMapa" class="on">Mapa</button>
+    <button data-vista="vCargar" class="solo-edit">Cargar</button>
+  </nav>
   <span class="sp"></span>
   <span id="usuario"></span>
   <button id="ingresar">Ingresar</button>
@@ -76,7 +159,7 @@
         <select id="fZona"><option value="">Todas las zonas</option></select>
         <select id="fEstado"><option value="">Todos los estados</option></select>
       </div>
-      <div style="padding:4px 10px;color:#666;font-size:12px" id="conteo"></div>
+      <div id="conteo"></div>
       <div id="items"></div>
     </div>
     <div id="mapa"></div>
@@ -121,7 +204,6 @@ const ESTADOS = { 'OPTIMO': '#16a34a', 'BUENO': '#84cc16', 'NECESITA MANTENIMIEN
   'LLAVES SUELTAS': '#f97316', 'FALTA TAPA': '#ef4444', 'DEPLORABLE': '#7f1d1d' };
 const TIPOS = ['Ajuste de llaves', 'Limpieza', 'Cambio de llave', 'Cambio de contactor',
   'Colocación de tapa', 'Reemplazo de puesto', 'Reparación de conexiones', 'Inspección'];
-const ZONA_COLOR = { N: '#ca8a04', O: '#4b5563', E: '#b91c1c', CE: '#15803d' };
 const CENTRO = [-26.83, -65.215];
 
 const $ = s => document.querySelector(s);
@@ -133,6 +215,7 @@ const fechaAR = d => d ? d.split('-').reverse().join('/') : '';
 let puestos = [], marcadores = {}, mapa, mapaAlta, marcaAlta, capaPuestos;
 
 // ── Pestañas ──────────────────────────────────────────────
+$('#verLista').onclick = () => { document.querySelector('[data-vista=vMapa]').click(); document.body.classList.toggle('ver-lista'); };
 document.querySelectorAll('header [data-vista]').forEach(b => b.onclick = () => {
   $('#login').style.display = 'none';
   document.querySelectorAll('header [data-vista]').forEach(x => x.classList.toggle('on', x === b));
@@ -206,13 +289,14 @@ async function iniciar() {
   for (const z of zonas) {
     $('#fZona').insertAdjacentHTML('beforeend', opt(z.codigo, z.nombre));
     for (const m of [mapa, mapaAlta])
-      L.geoJSON(z.geojson, { style: { color: ZONA_COLOR[z.codigo], weight: 2, fillOpacity: .06 }, interactive: false })
-        .addTo(m).bindTooltip(z.nombre);
+      // Zonas como en un plano: mismo trazo, nombre fijo sobre la zona
+      L.geoJSON(z.geojson, { style: { color: '#097CA9', weight: 2, dashArray: '6 5', fillColor: '#097CA9', fillOpacity: .04 }, interactive: false })
+        .addTo(m).bindTooltip(z.nombre, { permanent: true, direction: 'center', className: 'etiqueta-zona' });
   }
 
   const ley = L.control({ position: 'bottomright' });
   ley.onAdd = () => Object.assign(L.DomUtil.create('div', 'leyenda'), { innerHTML:
-    Object.entries(ESTADOS).map(([e, c]) => `<span class="dot" style="display:inline-block;background:${c}"></span> ${e}`).join('<br>') });
+    Object.entries(ESTADOS).map(([e, c]) => `<span class="dot" style="background:${c}"></span> ${e}`).join('<br>') });
   ley.addTo(mapa);
 
   mapaAlta.on('click', e => ponerMarcaAlta(e.latlng.lat, e.latlng.lng));
@@ -249,26 +333,33 @@ function pintarLista() {
   const ids = new Set(vis.map(p => p.id));
   for (const [id, m] of Object.entries(marcadores)) ids.has(id) ? capaPuestos.addLayer(m) : capaPuestos.removeLayer(m);
   $('#conteo').textContent = `${vis.length} de ${puestos.length} puestos`;
-  $('#items').innerHTML = vis.map(p => `<div class="item" data-id="${esc(p.id)}">
+  $('#items').innerHTML = vis.map(p => `<div class="item" data-id="${esc(p.id)}" tabindex="0">
     <span class="dot" style="background:${ESTADOS[p.estado]}"></span><b>${esc(p.id)}</b>
-    <div>${esc(p.direccion)}<small>${esc(p.estado)}${p.ultima_intervencion ? ' · últ. interv. ' + fechaAR(p.ultima_intervencion) : ''}</small></div></div>`).join('');
-  $('#items').querySelectorAll('.item').forEach(el => el.onclick = () => verDetalle(el.dataset.id));
+    <div>${esc(p.direccion)}<small>${esc(p.estado)}${p.ultima_intervencion ? ', última intervención ' + fechaAR(p.ultima_intervencion) : ''}</small></div></div>`).join('')
+    || (puestos.length
+      ? '<div class="vacio"><b>Ningún puesto coincide.</b>Probá con otra búsqueda o quitá los filtros.</div>'
+      : `<div class="vacio"><b>Todavía no hay puestos cargados.</b>${document.body.classList.contains('edit') ? 'Cargá el primero desde la pestaña Cargar.' : 'Cuando se carguen, van a aparecer acá y en el mapa.'}</div>`);
+  $('#items').querySelectorAll('.item').forEach(el => {
+    el.onclick = () => verDetalle(el.dataset.id);
+    el.onkeydown = e => { if (e.key === 'Enter') verDetalle(el.dataset.id); };
+  });
 }
 
 async function verDetalle(id) {
   const p = puestos.find(x => x.id === id);
   document.querySelectorAll('.item').forEach(el => el.classList.toggle('sel', el.dataset.id === id));
   mapa.setView([p.lat, p.lng], Math.max(mapa.getZoom(), 16));
-  const d = $('#detalle'); d.classList.add('on');
-  d.innerHTML = `<div style="display:flex;justify-content:space-between"><h2 style="margin:0">${esc(p.id)}</h2>
-      <button onclick="$('#detalle').classList.remove('on');mapa.invalidateSize()">✕</button></div>
-    <p>${esc(p.direccion)}<br><span class="dot" style="display:inline-block;background:${ESTADOS[p.estado]}"></span> <b>${esc(p.estado)}</b>
-    <br><small>${p.lat.toFixed(6)}, ${p.lng.toFixed(6)} · <a target="_blank" href="https://www.google.com/maps?q=${p.lat},${p.lng}">Google Maps</a></small></p>
-    ${p.foto ? '<img id="detFoto" alt="Cargando foto…">' : '<p class="hint">Sin foto</p>'}
-    <div class="solo-edit"><label class="btn" style="display:block;text-align:center;margin:6px 0;border-radius:4px">${p.foto ? 'Cambiar foto' : 'Subir foto'}
+  const d = $('#detalle'); d.classList.add('on'); document.body.classList.remove('ver-lista');
+  d.innerHTML = `<div class="chapa"><div class="id">${esc(p.id)}</div><div class="dir">${esc(p.direccion)}</div>
+      <button class="cerrar" aria-label="Cerrar detalle" onclick="$('#detalle').classList.remove('on');mapa.invalidateSize()">✕</button></div>
+    <div class="det-cuerpo">
+    <div><span class="estado"><span class="dot" style="background:${ESTADOS[p.estado]}"></span>${esc(p.estado)}</span>
+      <div class="coords">${p.lat.toFixed(6)}, ${p.lng.toFixed(6)}, <a target="_blank" rel="noopener" href="https://www.google.com/maps?q=${p.lat},${p.lng}">ver en Google Maps</a></div></div>
+    ${p.foto ? `<img id="detFoto" alt="Foto del puesto ${esc(p.id)}">` : '<div class="sin-foto">Sin foto</div>'}
+    <div class="solo-edit" style="display:grid;gap:8px"><label class="btn-sec">${p.foto ? 'Cambiar foto' : 'Subir foto'}
       <input type="file" accept="image/*" hidden id="detNuevaFoto"></label>
-    <button class="btn" style="width:100%" id="detInterv">Cargar intervención</button></div>
-    <h3>Historial</h3><div id="detHist">Cargando…</div>`;
+    <button class="btn" id="detInterv">Cargar intervención</button></div>
+    <h3>Historial</h3><div id="detHist">Cargando…</div></div>`;
   mapa.invalidateSize();
   if (p.foto) sb.storage.from('fotos').createSignedUrl(p.foto, 3600).then(({ data }) => { if (data) $('#detFoto').src = data.signedUrl; });
   $('#detNuevaFoto').onchange = async e => {
@@ -332,7 +423,7 @@ $('#fPuesto').onsubmit = async e => {
   if (cerca.length && !f.dataset.confirmado) {
     const m = f.querySelector('.msg'); m.className = 'msg err';
     m.innerHTML = `<b>Hay ${cerca.length} puesto${cerca.length > 1 ? 's' : ''} a menos de ${RADIO_AVISO} m. ¿Es alguno de estos?</b><ul style="margin:4px 0">` +
-      cerca.map(p => `<li><a href="#" onclick="verPuesto('${esc(p.id)}');return false">${esc(p.id)}</a> · ${esc(p.direccion)} · ${Math.round(p.d)} m</li>`).join('') +
+      cerca.map(p => `<li><a href="#" onclick="verPuesto('${esc(p.id)}');return false">${esc(p.id)}</a>, ${esc(p.direccion)}, a ${Math.round(p.d)} m</li>`).join('') +
       '</ul>Si es un puesto distinto, tocá <b>Guardar igual</b>.';
     f.dataset.confirmado = '1';
     f.querySelector('button').textContent = 'Guardar igual';
