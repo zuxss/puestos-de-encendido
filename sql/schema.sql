@@ -184,3 +184,39 @@ create policy "fotos internos cambiar" on storage.objects for update to authenti
 
 -- ── Estado para puestos importados sin relevar (2026-12-16) ──
 alter type estado_puesto add value if not exists 'SIN RELEVAR';
+
+-- ── Editar y eliminar puestos ─────────────────────────────
+-- Al borrar un puesto se borran sus intervenciones; la foto la borra la app.
+alter table intervenciones drop constraint intervenciones_puesto_id_fkey,
+  add constraint intervenciones_puesto_id_fkey foreign key (puesto_id) references puestos(id) on delete cascade;
+grant delete on puestos, intervenciones to authenticated;
+create policy "fotos internos borrar" on storage.objects for delete to authenticated using (bucket_id = 'fotos');
+
+-- Último número usado por zona: un ID borrado no se reutiliza nunca.
+create table ultimo_id (zona text primary key references zonas(codigo), n int not null);
+insert into ultimo_id select zona, max(split_part(id, '-', 2)::int) from puestos group by zona;
+alter table ultimo_id enable row level security;
+create policy internos on ultimo_id for all to authenticated using (true) with check (true);
+grant select, insert, update on ultimo_id to authenticated;
+
+create or replace function generar_id_puesto() returns trigger
+language plpgsql set search_path = public, extensions as $$
+declare n int;
+begin
+  select codigo into new.zona from zonas
+  where extensions.st_dwithin(geom, new.ubicacion, 1000)
+  order by extensions.st_distance(geom, new.ubicacion)
+  limit 1;
+  if new.zona is null then
+    raise exception 'La ubicación está a más de 1 km de cualquier zona';
+  end if;
+
+  insert into ultimo_id as u (zona, n) values (new.zona, 1)
+  on conflict (zona) do update set n = u.n + 1      -- bloquea la fila: sin IDs repetidos
+  returning u.n into n;
+  if n > 999 then
+    raise exception 'La zona % no tiene más números disponibles', new.zona;
+  end if;
+  new.id := new.zona || '-' || lpad(n::text, 3, '0');
+  return new;
+end $$;

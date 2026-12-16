@@ -104,6 +104,8 @@
   input:focus, select:focus, textarea:focus { border-color: var(--lesko); outline: none; box-shadow: 0 0 0 3px #097CA933; }
   form button[type=submit], .btn { background: var(--lesko); color: var(--blanco); border: 0; border-radius: 3px; padding: 9px 12px; font-weight: 600; }
   form button[type=submit]:hover, .btn:hover { background: var(--lesko-hondo); }
+  .btn-peligro { background: var(--blanco); color: #b91c1c; border: 1px solid #b91c1c; border-radius: 3px; padding: 8px 12px; font-weight: 600; }
+  #fEditar { display: none; gap: 8px; } #fEditar.on { display: grid; }
   .btn-sec { background: var(--blanco); color: var(--lesko); border: 1px solid var(--lesko); border-radius: 3px; padding: 8px 12px; font-weight: 600; text-align: center; }
   form button[disabled] { opacity: .6; }
   #mapaAlta { height: 260px; border-radius: 3px; border: 1px solid var(--linea); }
@@ -360,13 +362,37 @@ async function verDetalle(id) {
     ${p.foto ? `<img id="detFoto" alt="Foto del puesto ${esc(p.id)}">` : '<div class="sin-foto">Sin foto</div>'}
     <div class="solo-edit" style="display:grid;gap:8px"><label class="btn-sec">${p.foto ? 'Cambiar foto' : 'Subir foto'}
       <input type="file" accept="image/*" hidden id="detNuevaFoto"></label>
-    <button class="btn" id="detInterv">Cargar intervención</button></div>
+    <button class="btn" id="detInterv">Cargar intervención</button>
+    <button class="btn-sec" id="detEditar">Editar datos</button>
+    <form id="fEditar"><label>Dirección <input name="direccion" required value="${esc(p.direccion)}"></label>
+      <label>Estado <select name="estado">${Object.keys(ESTADOS).map(e => `<option${e === p.estado ? ' selected' : ''}>${e}</option>`).join('')}</select></label>
+      <label>Ubicación (lat, lng) <input name="coords" required value="${p.lat.toFixed(6)}, ${p.lng.toFixed(6)}"></label>
+      <small class="hint">El ID ${esc(p.id)} no cambia aunque muevas el puesto.</small>
+      <button type="submit">Guardar cambios</button><div class="msg"></div></form>
+    <button class="btn-peligro" id="detBorrar">Eliminar puesto</button></div>
     <h3>Historial</h3><div id="detHist">Cargando…</div></div>`;
   mapa.invalidateSize();
   if (p.foto) sb.storage.from('fotos').createSignedUrl(p.foto, 3600).then(({ data }) => { if (data) $('#detFoto').src = data.signedUrl; });
   $('#detNuevaFoto').onchange = async e => {
     try { await subirFoto(p.id, e.target.files[0]); await cargarPuestos(); verDetalle(p.id); }
     catch (err) { alert('No se pudo subir la foto: ' + err.message); }
+  };
+  $('#detEditar').onclick = () => $('#fEditar').classList.toggle('on');
+  $('#fEditar').onsubmit = async e => {
+    e.preventDefault();
+    const f = e.target, c = leerCoords(f.coords.value);
+    if (!c) return msg(f, 'La ubicación no es válida. Usá el formato "lat, lng".');
+    const { error } = await sb.from('puestos').update({ direccion: f.direccion.value.trim(), estado: f.estado.value,
+      ubicacion: `SRID=4326;POINT(${c[1]} ${c[0]})` }).eq('id', p.id);
+    if (error) return msg(f, 'No se pudo guardar: ' + error.message);
+    await cargarPuestos(); verDetalle(p.id);
+  };
+  $('#detBorrar').onclick = async () => {
+    if (!confirm(`¿Eliminar el puesto ${p.id} (${p.direccion})?\nSe borran también su foto y todas sus intervenciones. No se puede deshacer.`)) return;
+    if (p.foto) await sb.storage.from('fotos').remove([p.foto]);
+    const { error } = await sb.from('puestos').delete().eq('id', p.id);
+    if (error) return alert('No se pudo eliminar: ' + error.message);
+    $('#detalle').classList.remove('on'); mapa.invalidateSize(); await cargarPuestos();
   };
   $('#detInterv').onclick = () => { document.querySelector('[data-vista=vCargar]').click(); $('#fInterv [name=puesto]').value = p.id; };
 
