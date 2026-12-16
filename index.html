@@ -121,10 +121,11 @@
     header .marca span, #usuario { display: none; }
     header nav button { padding: 0 9px; }
     #verLista { display: block; }
-    #lista { position: absolute; inset: 0 auto 0 0; width: min(340px, 88vw); z-index: 1000; transform: translateX(-100%); transition: transform .2s; box-shadow: 4px 0 16px #0B3C5526; }
+    #lista { position: absolute; inset: 0 auto 0 0; width: min(340px, 88vw); z-index: 1100; transform: translateX(-100%); transition: transform .2s; box-shadow: 4px 0 16px #0B3C5526; }
     body.ver-lista #lista { transform: none; }
-    #detalle { position: absolute; inset: auto 0 0 0; width: 100%; max-height: 70%; z-index: 1001; box-shadow: 0 -4px 16px #0B3C5526; }
+    #detalle { position: absolute; inset: auto 0 0 0; width: 100%; max-height: 70%; z-index: 1101; box-shadow: 0 -4px 16px #0B3C5526; }
     .chapa .id { font-size: 48px; }
+    .leyenda { display: none; } /* en celular el estado se ve en el listado y el detalle */
     .cargar { padding: 12px; }
   }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
