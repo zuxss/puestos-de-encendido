@@ -382,8 +382,9 @@ async function verDetalle(id) {
     e.preventDefault();
     const f = e.target, c = leerCoords(f.coords.value);
     if (!c) return msg(f, 'La ubicación no es válida. Usá el formato "lat, lng".');
-    const { error } = await sb.from('puestos').update({ direccion: f.direccion.value.trim(), estado: f.estado.value,
-      ubicacion: `SRID=4326;POINT(${c[1]} ${c[0]})` }).eq('id', p.id);
+    const cambios = { direccion: f.direccion.value.trim(), estado: f.estado.value };
+    if (f.coords.value !== f.coords.defaultValue) cambios.ubicacion = `SRID=4326;POINT(${c[1]} ${c[0]})`; // sin tocar, no se redondea
+    const { error } = await sb.from('puestos').update(cambios).eq('id', p.id);
     if (error) return msg(f, 'No se pudo guardar: ' + error.message);
     await cargarPuestos(); verDetalle(p.id);
   };
