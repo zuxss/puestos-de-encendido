@@ -220,3 +220,24 @@ begin
   new.id := new.zona || '-' || lpad(n::text, 3, '0');
   return new;
 end $$;
+
+-- ── Solo 4 estados + tamaño del gabinete ──────────────────
+-- Estado vacío (null) = todavía sin estado (los 115 importados de la planilla).
+drop view puestos_mapa;
+alter table puestos alter column estado drop not null;
+update puestos set estado = null where estado in ('SIN RELEVAR', 'LLAVES SUELTAS', 'NECESITA MANTENIMIENTO');
+update intervenciones set estado_nuevo = null where estado_nuevo in ('SIN RELEVAR', 'LLAVES SUELTAS', 'NECESITA MANTENIMIENTO');
+create type estado_puesto_nuevo as enum ('OPTIMO', 'BUENO', 'DEPLORABLE', 'FALTA TAPA');
+alter table puestos alter column estado type estado_puesto_nuevo using estado::text::estado_puesto_nuevo;
+alter table intervenciones alter column estado_nuevo type estado_puesto_nuevo using estado_nuevo::text::estado_puesto_nuevo;
+drop type estado_puesto;
+alter type estado_puesto_nuevo rename to estado_puesto;
+alter table puestos add column tamano text check (length(tamano) <= 60);
+comment on column puestos.tamano is 'Medidas del gabinete, texto libre (ej. 60 x 40 x 25 cm)';
+create view puestos_mapa with (security_invoker = true) as
+  select id, zona, direccion, estado, tamano, foto, creado_en,
+    extensions.st_y(ubicacion::extensions.geometry) as lat,
+    extensions.st_x(ubicacion::extensions.geometry) as lng,
+    (select max(i.fecha) from intervenciones i where i.puesto_id = p.id) as ultima_intervencion
+  from puestos p;
+grant select on puestos_mapa to anon, authenticated;

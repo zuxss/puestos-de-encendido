@@ -177,7 +177,8 @@
       <label>Ubicación <span class="hint">Hacé clic en el mapa o pegá "lat, lng" desde Google Maps</span>
         <input name="coords" required placeholder="-26.8241, -65.2226"></label>
       <div id="mapaAlta"></div>
-      <label>Estado <select name="estado" required></select></label>
+      <label>Estado <select name="estado"></select></label>
+      <label>Tamaño del gabinete <input name="tamano" maxlength="60" placeholder="Ej: 60 x 40 x 25 cm"></label>
       <label>Foto <span class="hint">Se comprime antes de subirla</span><input name="foto" type="file" accept="image/*"></label>
       <button type="submit">Guardar puesto</button>
       <div class="msg"></div>
@@ -204,8 +205,12 @@ const SUPABASE_KEY = 'sb_publishable_AjvB7u2ulwDPz4sFuHUNjg_Q-iEb13y'; // clave 
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 // Deben coincidir con los enums de la base
-const ESTADOS = { 'OPTIMO': '#16a34a', 'BUENO': '#84cc16', 'NECESITA MANTENIMIENTO': '#eab308',
-  'LLAVES SUELTAS': '#f97316', 'FALTA TAPA': '#ef4444', 'DEPLORABLE': '#7f1d1d', 'SIN RELEVAR': '#9aa5ae' };
+const ESTADOS = { 'OPTIMO': '#16a34a', 'BUENO': '#84cc16', 'FALTA TAPA': '#ef4444', 'DEPLORABLE': '#7f1d1d' };
+// En la base el estado vacío es null; en pantalla se muestra como SIN ESTADO.
+const SIN = 'SIN ESTADO';
+const COLOR = e => ESTADOS[e] ?? '#9aa5ae';
+const optEstado = (actual) => `<option value=""${actual === SIN ? ' selected' : ''}>${SIN}</option>` +
+  Object.keys(ESTADOS).map(e => `<option${e === actual ? ' selected' : ''}>${e}</option>`).join('');
 const TIPOS = ['Ajuste de llaves', 'Limpieza', 'Cambio de llave', 'Cambio de contactor',
   'Colocación de tapa', 'Reemplazo de puesto', 'Reparación de conexiones', 'Inspección'];
 const CENTRO = [-26.83, -65.215];
@@ -267,11 +272,9 @@ async function cargarOperarios() {
 
 // ── Inicio ────────────────────────────────────────────────
 async function iniciar() {
-  for (const e of Object.keys(ESTADOS)) {
-    $('#fEstado').insertAdjacentHTML('beforeend', opt(e));
-    $('#fPuesto [name=estado]').insertAdjacentHTML('beforeend', opt(e));
-    $('#fInterv [name=estado_nuevo]').insertAdjacentHTML('beforeend', opt(e));
-  }
+  $('#fPuesto [name=estado]').innerHTML = optEstado(SIN);
+  for (const e of [...Object.keys(ESTADOS), SIN]) $('#fEstado').insertAdjacentHTML('beforeend', opt(e));
+  for (const e of Object.keys(ESTADOS)) $('#fInterv [name=estado_nuevo]').insertAdjacentHTML('beforeend', opt(e));
   TIPOS.forEach(t => $('#fInterv [name=tipo]').insertAdjacentHTML('beforeend', opt(t)));
   $('#fInterv [name=fecha]').valueAsDate = new Date();
 
@@ -300,7 +303,7 @@ async function iniciar() {
 
   const ley = L.control({ position: 'bottomright' });
   ley.onAdd = () => Object.assign(L.DomUtil.create('div', 'leyenda'), { innerHTML:
-    Object.entries(ESTADOS).map(([e, c]) => `<span class="dot" style="background:${c}"></span> ${e}`).join('<br>') });
+    [...Object.keys(ESTADOS), SIN].map(e => `<span class="dot" style="background:${COLOR(e)}"></span> ${e}`).join('<br>') });
   ley.addTo(mapa);
 
   mapaAlta.on('click', e => ponerMarcaAlta(e.latlng.lat, e.latlng.lng));
@@ -319,12 +322,12 @@ async function iniciar() {
 async function cargarPuestos() {
   const { data, error } = await sb.from('puestos_mapa').select('*').order('id');
   if (error) return alert('Error al leer puestos: ' + error.message);
-  puestos = data;
+  puestos = data.map(p => ({ ...p, estado: p.estado ?? SIN }));
   $('#idsPuestos').innerHTML = puestos.map(p => opt(p.id, p.direccion)).join('');
   capaPuestos.clearLayers(); marcadores = {};
   for (const p of puestos) {
     marcadores[p.id] = L.circleMarker([p.lat, p.lng], { radius: 7, weight: 1, color: '#000',
-      fillColor: ESTADOS[p.estado], fillOpacity: .9 })
+      fillColor: COLOR(p.estado), fillOpacity: .9 })
       .bindTooltip(`${p.id} · ${p.direccion}`).on('click', () => verDetalle(p.id)).addTo(capaPuestos);
   }
   pintarLista();
@@ -338,7 +341,7 @@ function pintarLista() {
   for (const [id, m] of Object.entries(marcadores)) ids.has(id) ? capaPuestos.addLayer(m) : capaPuestos.removeLayer(m);
   $('#conteo').textContent = `${vis.length} de ${puestos.length} puestos`;
   $('#items').innerHTML = vis.map(p => `<div class="item" data-id="${esc(p.id)}" tabindex="0">
-    <span class="dot" style="background:${ESTADOS[p.estado]}"></span><b>${esc(p.id)}</b>
+    <span class="dot" style="background:${COLOR(p.estado)}"></span><b>${esc(p.id)}</b>
     <div>${esc(p.direccion)}<small>${esc(p.estado)}${p.ultima_intervencion ? ', última intervención ' + fechaAR(p.ultima_intervencion) : ''}</small></div></div>`).join('')
     || (puestos.length
       ? '<div class="vacio"><b>Ningún puesto coincide.</b>Probá con otra búsqueda o quitá los filtros.</div>'
@@ -357,15 +360,17 @@ async function verDetalle(id) {
   d.innerHTML = `<div class="chapa"><div class="id">${esc(p.id)}</div><div class="dir">${esc(p.direccion)}</div>
       <button class="cerrar" aria-label="Cerrar detalle" onclick="$('#detalle').classList.remove('on');mapa.invalidateSize()">✕</button></div>
     <div class="det-cuerpo">
-    <div><span class="estado"><span class="dot" style="background:${ESTADOS[p.estado]}"></span>${esc(p.estado)}</span>
-      <div class="coords">${p.lat.toFixed(6)}, ${p.lng.toFixed(6)}, <a target="_blank" rel="noopener" href="https://www.google.com/maps?q=${p.lat},${p.lng}">ver en Google Maps</a></div></div>
+    <div><span class="estado"><span class="dot" style="background:${COLOR(p.estado)}"></span>${esc(p.estado)}</span>
+      <div class="coords">${p.lat.toFixed(6)}, ${p.lng.toFixed(6)}, <a target="_blank" rel="noopener" href="https://www.google.com/maps?q=${p.lat},${p.lng}">ver en Google Maps</a></div>
+      <div class="coords">Tamaño del gabinete: ${p.tamano ? esc(p.tamano) : 'sin cargar'}</div></div>
     ${p.foto ? `<img id="detFoto" alt="Foto del puesto ${esc(p.id)}">` : '<div class="sin-foto">Sin foto</div>'}
     <div class="solo-edit" style="display:grid;gap:8px"><label class="btn-sec">${p.foto ? 'Cambiar foto' : 'Subir foto'}
       <input type="file" accept="image/*" hidden id="detNuevaFoto"></label>
     <button class="btn" id="detInterv">Cargar intervención</button>
     <button class="btn-sec" id="detEditar">Editar datos</button>
     <form id="fEditar"><label>Dirección <input name="direccion" required value="${esc(p.direccion)}"></label>
-      <label>Estado <select name="estado">${Object.keys(ESTADOS).map(e => `<option${e === p.estado ? ' selected' : ''}>${e}</option>`).join('')}</select></label>
+      <label>Estado <select name="estado">${optEstado(p.estado)}</select></label>
+      <label>Tamaño del gabinete <input name="tamano" maxlength="60" placeholder="Ej: 60 x 40 x 25 cm" value="${esc(p.tamano ?? '')}"></label>
       <label>Ubicación (lat, lng) <input name="coords" required value="${p.lat.toFixed(6)}, ${p.lng.toFixed(6)}"></label>
       <small class="hint">El ID ${esc(p.id)} no cambia aunque muevas el puesto.</small>
       <button type="submit">Guardar cambios</button><div class="msg"></div></form>
@@ -382,7 +387,7 @@ async function verDetalle(id) {
     e.preventDefault();
     const f = e.target, c = leerCoords(f.coords.value);
     if (!c) return msg(f, 'La ubicación no es válida. Usá el formato "lat, lng".');
-    const cambios = { direccion: f.direccion.value.trim(), estado: f.estado.value };
+    const cambios = { direccion: f.direccion.value.trim(), estado: f.estado.value || null, tamano: f.tamano.value.trim() || null };
     if (f.coords.value !== f.coords.defaultValue) cambios.ubicacion = `SRID=4326;POINT(${c[1]} ${c[0]})`; // sin tocar, no se redondea
     const { error } = await sb.from('puestos').update(cambios).eq('id', p.id);
     if (error) return msg(f, 'No se pudo guardar: ' + error.message);
@@ -461,7 +466,7 @@ $('#fPuesto').onsubmit = async e => {
   f.querySelector('button').disabled = true;
   try {
     const { data, error } = await sb.from('puestos')
-      .insert({ direccion: f.direccion.value.trim(), estado: f.estado.value, ubicacion: `SRID=4326;POINT(${c[1]} ${c[0]})` })
+      .insert({ direccion: f.direccion.value.trim(), estado: f.estado.value || null, tamano: f.tamano.value.trim() || null, ubicacion: `SRID=4326;POINT(${c[1]} ${c[0]})` })
       .select('id').single();
     if (error) throw error;
     let aviso = '';
