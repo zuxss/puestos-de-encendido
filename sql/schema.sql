@@ -181,3 +181,6 @@ drop policy "fotos internos" on storage.objects;
 create policy "fotos internos leer"   on storage.objects for select to authenticated using (bucket_id = 'fotos');
 create policy "fotos internos subir"  on storage.objects for insert to authenticated with check (bucket_id = 'fotos');
 create policy "fotos internos cambiar" on storage.objects for update to authenticated using (bucket_id = 'fotos') with check (bucket_id = 'fotos');
+
+-- ── Estado para puestos importados sin relevar (2026-12-16) ──
+alter type estado_puesto add value if not exists 'SIN RELEVAR';
