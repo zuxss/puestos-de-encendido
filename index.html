@@ -46,8 +46,7 @@
   header .sp { flex: 1; }
   #usuario { color: var(--chapa); font-size: 13px; margin-right: 8px; }
   #ingresar, #salir { background: none; border: 1px solid var(--lesko); color: var(--lesko); border-radius: 3px; padding: 5px 14px; font-weight: 600; }
-  #instalar { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); z-index: 2000; background: var(--lesko); color: var(--blanco);
-    border: 0; border-radius: 22px; padding: 12px 22px; font-weight: 700; white-space: nowrap; box-shadow: 0 4px 14px #0B3C5540; }
+  #instalar { margin: 10px 12px 0; width: calc(100% - 24px); }
   #ingresar:hover, #salir:hover { background: var(--lesko); color: var(--blanco); }
   #verLista { display: none; }
 
@@ -156,7 +155,6 @@
   <button id="ingresar">Ingresar</button>
   <button id="salir" class="solo-edit">Salir</button>
 </header>
-<button id="instalar" hidden>Instalar la app</button>
 
 <main>
   <form id="login" style="display:none">
@@ -169,6 +167,7 @@
 
   <section id="vMapa" class="vista">
     <div id="lista">
+      <button id="instalar" class="btn-sec" hidden>Instalar la app en este teléfono</button>
       <div id="filtros">
         <input id="buscar" placeholder="Buscar por ID o dirección">
         <select id="fZona"><option value="">Todas las zonas</option></select>
@@ -535,7 +534,8 @@ $('#fInterv').onsubmit = async e => {
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 // Chrome avisa cuando la app se puede instalar; mostramos el botón solo entonces.
 let pedidoInstalar;
-addEventListener('beforeinstallprompt', e => { e.preventDefault(); pedidoInstalar = e; $('#instalar').hidden = false; });
+// Solo en celulares Android: en la compu no se ofrece.
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); pedidoInstalar = e; $('#instalar').hidden = !/Android/i.test(navigator.userAgent); });
 $('#instalar').onclick = async () => { $('#instalar').hidden = true; pedidoInstalar.prompt(); };
 </script>
 </body>
