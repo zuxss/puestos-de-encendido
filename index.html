@@ -3,7 +3,9 @@
 <head>
 <meta charset="utf-8">
 <title>Puestos de encendido · Lesko</title>
-<link rel="icon" href="logo-lesko.png">
+<link rel="icon" href="icono-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#097CA9">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -44,6 +46,8 @@
   header .sp { flex: 1; }
   #usuario { color: var(--chapa); font-size: 13px; margin-right: 8px; }
   #ingresar, #salir { background: none; border: 1px solid var(--lesko); color: var(--lesko); border-radius: 3px; padding: 5px 14px; font-weight: 600; }
+  #instalar { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); z-index: 2000; background: var(--lesko); color: var(--blanco);
+    border: 0; border-radius: 22px; padding: 12px 22px; font-weight: 700; white-space: nowrap; box-shadow: 0 4px 14px #0B3C5540; }
   #ingresar:hover, #salir:hover { background: var(--lesko); color: var(--blanco); }
   #verLista { display: none; }
 
@@ -152,6 +156,7 @@
   <button id="ingresar">Ingresar</button>
   <button id="salir" class="solo-edit">Salir</button>
 </header>
+<button id="instalar" hidden>Instalar la app</button>
 
 <main>
   <form id="login" style="display:none">
@@ -527,6 +532,11 @@ $('#fInterv').onsubmit = async e => {
   await cargarPuestos();
   if (enTarjeta) verDetalle(id); // la tarjeta muestra el historial y el estado nuevos
 };
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+// Chrome avisa cuando la app se puede instalar; mostramos el botón solo entonces.
+let pedidoInstalar;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); pedidoInstalar = e; $('#instalar').hidden = false; });
+$('#instalar').onclick = async () => { $('#instalar').hidden = true; pedidoInstalar.prompt(); };
 </script>
 </body>
 </html>
