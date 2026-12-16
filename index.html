@@ -55,6 +55,7 @@
   /* Listado */
   #lista { width: 340px; flex: none; display: flex; flex-direction: column; background: var(--blanco); border-right: 1px solid var(--linea); }
   #filtros { padding: 12px; display: grid; gap: 8px; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--linea); }
+  #filtros > * { min-width: 0; width: 100%; }
   #filtros input { grid-column: 1 / -1; }
   #conteo { padding: 8px 14px 4px; color: var(--chapa); font-size: 13px; }
   #items { overflow-y: auto; flex: 1; }
