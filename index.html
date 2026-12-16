@@ -82,7 +82,7 @@
   .chapa .id { font: 700 64px/0.9 var(--cond); letter-spacing: .01em; }
   .chapa .dir { font-weight: 500; margin-top: 6px; }
   .chapa .cerrar { position: absolute; top: 10px; right: 10px; background: none; border: 0; color: var(--blanco); font-size: 20px; line-height: 1; padding: 4px 8px; }
-  .det-cuerpo { padding: 16px 20px; display: grid; gap: 12px; }
+  .det-cuerpo { padding: 16px 20px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .estado { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; }
   .coords { font-size: 13px; color: var(--chapa); }
   .coords a { color: var(--lesko); }
@@ -105,7 +105,7 @@
   form button[type=submit], .btn { background: var(--lesko); color: var(--blanco); border: 0; border-radius: 3px; padding: 9px 12px; font-weight: 600; }
   form button[type=submit]:hover, .btn:hover { background: var(--lesko-hondo); }
   .btn-peligro { background: var(--blanco); color: #b91c1c; border: 1px solid #b91c1c; border-radius: 3px; padding: 8px 12px; font-weight: 600; }
-  #fEditar { display: none; gap: 8px; } #fEditar.on { display: grid; }
+  #fEditar { display: none; gap: 8px; width: auto; padding: 14px; } #fEditar.on { display: grid; }
   .btn-sec { background: var(--blanco); color: var(--lesko); border: 1px solid var(--lesko); border-radius: 3px; padding: 8px 12px; font-weight: 600; text-align: center; }
   form button[disabled] { opacity: .6; }
   #mapaAlta { height: 260px; border-radius: 3px; border: 1px solid var(--linea); }
