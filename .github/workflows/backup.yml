@@ -25,6 +25,20 @@ jobs:
         run: |
           [ -n "$DB_URL" ] || { echo "::error::Falta el secreto SUPABASE_DB_URL"; exit 1; }
           [ -n "$PASSPHRASE" ] || { echo "::error::Falta el secreto BACKUP_PASSPHRASE"; exit 1; }
+          # Revisa la forma de la cadena sin mostrar la contraseña
+          python3 - <<'PY'
+          import os, urllib.parse as u
+          url = os.environ["DB_URL"].strip(); p = u.urlsplit(url); errores = []
+          if p.scheme not in ("postgres", "postgresql"): errores.append("debe empezar con postgresql://")
+          if p.username != "postgres.tasmmoifcgcychhhnqyk": errores.append(f"el usuario es '{p.username}', debe ser 'postgres.tasmmoifcgcychhhnqyk' (cadena de Session pooler)")
+          if not p.password: errores.append("no tiene contraseña")
+          elif "[" in p.password or "]" in p.password: errores.append("la contraseña tiene corchetes [ ]: hay que borrarlos")
+          elif "YOUR-PASSWORD" in p.password: errores.append("todavía dice YOUR-PASSWORD")
+          if p.port != 5432: errores.append(f"el puerto es {p.port}, debe ser 5432 (Session pooler)")
+          if url != os.environ["DB_URL"]: errores.append("tiene espacios o saltos de línea al principio o al final")
+          for e in errores: print(f"::error::SUPABASE_DB_URL: {e}")
+          raise SystemExit(1 if errores else 0)
+          PY
 
       - name: Copia de la base (esquema public, datos y estructura)
         run: |
