@@ -19,7 +19,7 @@ for (let desde = 0; ; desde += 1000) {
   if (data.length < 1000) break;
 }
 
-mkdirSync('salida/fotos', { recursive: true });
+mkdirSync('salida/fotos', { recursive: true }); mkdirSync('mantenimiento', { recursive: true });
 let bytes = 0, fallidas = 0;
 for (const a of archivos) {
   const { data, error } = await sb.storage.from('fotos').download(a.name);
