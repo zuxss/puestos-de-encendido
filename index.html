@@ -9,7 +9,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
@@ -323,7 +323,7 @@ async function iniciar() {
     for (const m of [mapa, mapaAlta])
       // Zonas como en un plano: mismo trazo, nombre fijo sobre la zona
       L.geoJSON(z.geojson, { style: { color: '#097CA9', weight: 2, dashArray: '6 5', fillColor: '#097CA9', fillOpacity: .04 }, interactive: false })
-        .addTo(m).bindTooltip(z.nombre, { permanent: true, direction: 'center', className: 'etiqueta-zona' });
+        .addTo(m).bindTooltip(esc(z.nombre), { permanent: true, direction: 'center', className: 'etiqueta-zona' });
   }
 
   const ley = L.control({ position: 'bottomright' });
@@ -366,7 +366,7 @@ async function cargarPuestos() {
   for (const p of puestos) {
     marcadores[p.id] = L.circleMarker([p.lat, p.lng], { radius: 7, weight: 1, color: '#000',
       fillColor: COLOR(p.estado), fillOpacity: .9 })
-      .bindTooltip(`${p.id} · ${p.direccion}`).on('click', () => verDetalle(p.id)).addTo(capaPuestos);
+      .bindTooltip(`${esc(p.id)} · ${esc(p.direccion)}`) // Leaflet inserta el texto como HTML: hay que escaparlo.on('click', () => verDetalle(p.id)).addTo(capaPuestos);
   }
   pintarLista();
 }
