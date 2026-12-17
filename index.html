@@ -414,7 +414,7 @@ async function verDetalle(id) {
       <input type="file" accept="image/*" hidden id="detNuevaFoto"></label>
     <button class="btn" id="detInterv">Cargar intervención</button><div id="detIntervBox"></div>
     <button class="btn-sec" id="detEditar">Editar datos</button>
-    <form id="fEditar"><label>Dirección <input name="direccion" required pattern=".*\S.*" title="Escribí la dirección" value="${esc(p.direccion)}"></label>
+    <form id="fEditar"><label>Dirección <input name="direccion" required pattern=".*\\S.*" title="Escribí la dirección" value="${esc(p.direccion)}"></label>
       <label>Estado <select name="estado">${optEstado(p.estado)}</select></label>
       <label>Tamaño del gabinete <input name="tamano" maxlength="60" placeholder="Ej: 60 x 40 x 25 cm" value="${esc(p.tamano ?? '')}"></label>
       <label>Ubicación (lat, lng) <input name="coords" required value="${p.lat.toFixed(6)}, ${p.lng.toFixed(6)}"></label>
