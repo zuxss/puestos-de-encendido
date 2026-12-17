@@ -43,7 +43,7 @@ if (sinArchivo.length) problemas.push(`${sinArchivo.length} puestos apuntan a un
 if (mb > 800) problemas.push(`Las fotos ocupan ${mb.toFixed(0)} MB de 1024 MB del plan gratuito`);
 if (mbBase > 400) problemas.push(`La base ocupa ${mbBase.toFixed(0)} MB de 500 MB del plan gratuito`);
 
-const fecha = new Date().toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' });
+const fecha = new Date().toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', hour12: false });
 writeFileSync('mantenimiento/estado.md', `# Informe de mantenimiento
 
 Último chequeo: ${fecha}
