@@ -336,7 +336,7 @@ async function iniciar() {
     if (!navigator.geolocation) return msg(f, 'Este dispositivo no permite leer la ubicación.');
     b.disabled = true; b.textContent = 'Buscando ubicación…';
     navigator.geolocation.getCurrentPosition(({ coords: c }) => {
-      ponerMarcaAlta(c.latitude, c.longitude); mapaAlta.setView([c.latitude, c.longitude], 18);
+      ponerMarcaAlta(c.latitude, c.longitude); precisionGps = Math.min(c.accuracy, 50); mapaAlta.setView([c.latitude, c.longitude], 18);
       msg(f, `Ubicación tomada, con precisión de ±${Math.round(c.accuracy)} m. Si hace falta, corregila tocando el mapa.`, c.accuracy <= 30);
       b.disabled = false; b.textContent = 'Usar mi ubicación actual';
     }, err => {
@@ -345,7 +345,7 @@ async function iniciar() {
     }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
   };
   mapaAlta.on('click', e => ponerMarcaAlta(e.latlng.lat, e.latlng.lng));
-  $('#fPuesto [name=coords]').addEventListener('input', resetAviso);
+  $('#fPuesto [name=coords]').addEventListener('input', () => { resetAviso(); precisionGps = 0; });
   $('#fPuesto [name=coords]').addEventListener('change', e => {
     const c = leerCoords(e.target.value);
     if (c) { ponerMarcaAlta(...c); mapaAlta.setView(c, 17); }
@@ -429,12 +429,17 @@ async function verDetalle(id) {
     catch (err) { alert('No se pudo subir la foto: ' + err.message); }
   };
   $('#detEditar').onclick = () => $('#fEditar').classList.toggle('on');
+  $('#fEditar [name=coords]').oninput = e => { delete e.target.form.dataset.confirmado; e.target.form.querySelector('[type=submit]').textContent = 'Guardar cambios'; };
   $('#fEditar').onsubmit = async e => {
     e.preventDefault();
     const f = e.target, c = leerCoords(f.coords.value);
     if (!c) return msg(f, 'La ubicación no es válida. Usá el formato "lat, lng".');
     const cambios = { direccion: f.direccion.value.trim(), estado: f.estado.value || null, tamano: f.tamano.value.trim() || null };
-    if (f.coords.value !== f.coords.defaultValue) cambios.ubicacion = `SRID=4326;POINT(${c[1]} ${c[0]})`; // sin tocar, no se redondea
+    if (f.coords.value !== f.coords.defaultValue) { // sin tocar, no se redondea ni se revisa
+      precisionGps = 0;
+      if (await frenarPorCercanos(f, c, p.id)) return;
+      cambios.ubicacion = `SRID=4326;POINT(${c[1]} ${c[0]})`;
+    }
     const { error } = await sb.from('puestos').update(cambios).eq('id', p.id);
     if (error) return msg(f, 'No se pudo guardar: ' + error.message);
     await cargarPuestos(); verDetalle(p.id);
@@ -471,14 +476,33 @@ function resetAviso() {
   const f = $('#fPuesto'); delete f.dataset.confirmado;
   f.querySelector('[type=submit]').textContent = 'Guardar puesto';
 }
-function cercanos(lat, lng) {
-  return puestos.map(p => ({ ...p, d: mapa.distance([lat, lng], [p.lat, p.lng]) }))
-    .filter(p => p.d <= RADIO_AVISO).sort((a, b) => a.d - b.d);
+let precisionGps = 0; // margen extra si la ubicación vino del GPS: dos lecturas del mismo puesto pueden diferir
+// Se consulta la base en el momento (no la lista cargada al abrir la app), para ver también
+// los puestos que cargaron otros celulares mientras tanto.
+async function cercanos(lat, lng, radio, excluir) {
+  const { data, error } = await sb.from('puestos_mapa').select('id,direccion,lat,lng');
+  return (error ? puestos : data).filter(p => p.id !== excluir)
+    .map(p => ({ ...p, d: mapa.distance([lat, lng], [p.lat, p.lng]) }))
+    .filter(p => p.d <= radio).sort((a, b) => a.d - b.d);
+}
+// Muestra el aviso y pide confirmar. Devuelve true si hay que frenar el guardado.
+async function frenarPorCercanos(f, c, excluir) {
+  if (f.dataset.confirmado) return false;
+  const radio = Math.round(RADIO_AVISO + precisionGps);
+  const cerca = await cercanos(...c, radio, excluir);
+  if (!cerca.length) return false;
+  const m = f.querySelector('.msg'); m.className = 'msg err';
+  m.innerHTML = `<b>Hay ${cerca.length} puesto${cerca.length > 1 ? 's' : ''} a menos de ${radio} m. ¿Es alguno de estos?</b><ul style="margin:4px 0">` +
+    cerca.map(p => `<li><a href="#" onclick="verPuesto('${esc(p.id)}');return false">${esc(p.id)}</a>, ${esc(p.direccion)}, a ${Math.round(p.d)} m</li>`).join('') +
+    '</ul>Si es un puesto distinto, tocá <b>Guardar igual</b>.';
+  f.dataset.confirmado = '1';
+  f.querySelector('[type=submit]').textContent = 'Guardar igual';
+  return true;
 }
 function verPuesto(id) { document.querySelector('[data-vista=vMapa]').click(); verDetalle(id); }
 
 function ponerMarcaAlta(lat, lng) {
-  resetAviso();
+  resetAviso(); precisionGps = 0;
   marcaAlta ? marcaAlta.setLatLng([lat, lng]) : (marcaAlta = L.marker([lat, lng]).addTo(mapaAlta));
   $('#fPuesto [name=coords]').value = `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
 }
@@ -503,16 +527,10 @@ $('#fPuesto').onsubmit = async e => {
   e.preventDefault();
   const f = e.target, c = leerCoords(f.coords.value);
   if (!c) return msg(f, 'La ubicación no es válida. Usá el formato "lat, lng".');
-  const cerca = cercanos(...c);
-  if (cerca.length && !f.dataset.confirmado) {
-    const m = f.querySelector('.msg'); m.className = 'msg err';
-    m.innerHTML = `<b>Hay ${cerca.length} puesto${cerca.length > 1 ? 's' : ''} a menos de ${RADIO_AVISO} m. ¿Es alguno de estos?</b><ul style="margin:4px 0">` +
-      cerca.map(p => `<li><a href="#" onclick="verPuesto('${esc(p.id)}');return false">${esc(p.id)}</a>, ${esc(p.direccion)}, a ${Math.round(p.d)} m</li>`).join('') +
-      '</ul>Si es un puesto distinto, tocá <b>Guardar igual</b>.';
-    f.dataset.confirmado = '1';
-    f.querySelector('[type=submit]').textContent = 'Guardar igual';
-    return;
-  }
+  f.querySelector('[type=submit]').disabled = true;
+  const frenar = await frenarPorCercanos(f, c);
+  f.querySelector('[type=submit]').disabled = false;
+  if (frenar) return;
   f.querySelector('[type=submit]').disabled = true;
   try {
     const { data, error } = await sb.from('puestos')
