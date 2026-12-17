@@ -241,3 +241,36 @@ create view puestos_mapa with (security_invoker = true) as
     (select max(i.fecha) from intervenciones i where i.puesto_id = p.id) as ultima_intervencion
   from puestos p;
 grant select on puestos_mapa to anon, authenticated;
+
+-- ── Validaciones (testeo 16/12) ───────────────────────────
+alter table puestos add constraint direccion_no_vacia check (btrim(direccion) <> '');
+
+-- Al mover un puesto: misma regla que al darlo de alta (zona más cercana dentro de 1 km). El ID no cambia.
+create or replace function zona_al_mover() returns trigger
+language plpgsql set search_path = public, extensions as $$
+begin
+  select codigo into new.zona from zonas
+  where extensions.st_dwithin(geom, new.ubicacion, 1000)
+  order by extensions.st_distance(geom, new.ubicacion)
+  limit 1;
+  if new.zona is null then
+    raise exception 'La ubicación está a más de 1 km de cualquier zona';
+  end if;
+  return new;
+end $$;
+create trigger puesto_mover before update of ubicacion on puestos
+  for each row when (old.ubicacion is distinct from new.ubicacion) execute function zona_al_mover();
+
+-- Intervenciones: no se aceptan fechas futuras (1 día de margen por la zona horaria).
+create or replace function fecha_no_futura() returns trigger
+language plpgsql set search_path = public as $$
+begin
+  if new.fecha > current_date + 1 then
+    raise exception 'La fecha de la intervención no puede ser futura';
+  end if;
+  return new;
+end $$;
+create trigger intervencion_fecha before insert or update of fecha on intervenciones
+  for each row execute function fecha_no_futura();
+
+revoke execute on function zona_al_mover(), fecha_no_futura() from public, anon, authenticated;

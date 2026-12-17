@@ -176,7 +176,7 @@
         <select id="fEstado"><option value="">Todos los estados</option></select>
       </div>
       <div id="conteo"></div>
-      <div id="items"></div>
+      <div id="items"><div class="vacio">Cargando puestos…</div></div>
     </div>
     <div id="mapa"></div>
     <div id="detalle"></div>
@@ -185,7 +185,7 @@
   <section id="vCargar" class="vista cargar">
     <form id="fPuesto">
       <h2>Nuevo puesto</h2>
-      <label>Dirección <input name="direccion" required placeholder="Ej: Av. Mate de Luna 1800"></label>
+      <label>Dirección <input name="direccion" required pattern=".*\S.*" title="Escribí la dirección" placeholder="Ej: Av. Mate de Luna 1800"></label>
       <label>Ubicación <span class="hint">Usá tu ubicación, tocá el mapa o pegá "lat, lng" desde Google Maps</span>
         <input name="coords" required placeholder="-26.8241, -65.2226"></label>
       <button type="button" class="btn-sec" id="usarGps">Usar mi ubicación actual</button>
@@ -261,8 +261,11 @@ $('#ingresar').onclick = () => {
 };
 
 let operariosCargados = false;
+let sesionPrevia; // supabase avisa también al volver a la app o renovar la sesión: solo reaccionamos al entrar o salir
 sb.auth.onAuthStateChange((_ev, session) => {
   const dentro = !!session;
+  if (dentro === sesionPrevia) return;
+  sesionPrevia = dentro;
   document.body.classList.toggle('edit', dentro);
   $('#login').style.display = 'none';
   $('#ingresar').hidden = dentro;
@@ -290,7 +293,14 @@ async function iniciar() {
   for (const e of [...Object.keys(ESTADOS), SIN]) $('#fEstado').insertAdjacentHTML('beforeend', opt(e));
   for (const e of Object.keys(ESTADOS)) $('#fInterv [name=estado_nuevo]').insertAdjacentHTML('beforeend', opt(e));
   TIPOS.forEach(t => $('#fInterv [name=tipo]').insertAdjacentHTML('beforeend', opt(t)));
-  $('#fInterv [name=fecha]').valueAsDate = new Date();
+  // Fecha por defecto: hoy en hora local (valueAsDate usa UTC y después de las 21 h daba mañana).
+  // Se actualiza al volver a la app, por si quedó abierta de un día para otro y no la tocaron.
+  const hoy = () => new Date().toLocaleDateString('en-CA');
+  const campoFecha = $('#fInterv [name=fecha]');
+  let fechaDefecto = campoFecha.value = hoy();
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && campoFecha.value === fechaDefecto) campoFecha.value = fechaDefecto = hoy();
+  });
 
   // OpenStreetMap solo funciona con la página publicada (GitHub Pages), no abierta como archivo local.
   const capas = () => ({
@@ -361,14 +371,15 @@ async function cargarPuestos() {
   pintarLista();
 }
 
+const sinTildes = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 function pintarLista() {
-  const q = $('#buscar').value.trim().toLowerCase(), z = $('#fZona').value, e = $('#fEstado').value;
+  const q = sinTildes($('#buscar').value.trim()), z = $('#fZona').value, e = $('#fEstado').value;
   const vis = puestos.filter(p => (!z || p.zona === z) && (!e || p.estado === e) &&
-    (!q || p.id.toLowerCase().includes(q) || p.direccion.toLowerCase().includes(q)));
+    (!q || sinTildes(p.id).includes(q) || sinTildes(p.direccion).includes(q)));
   const ids = new Set(vis.map(p => p.id));
   for (const [id, m] of Object.entries(marcadores)) ids.has(id) ? capaPuestos.addLayer(m) : capaPuestos.removeLayer(m);
   $('#conteo').textContent = `${vis.length} de ${puestos.length} puestos`;
-  $('#items').innerHTML = vis.map(p => `<div class="item" data-id="${esc(p.id)}" tabindex="0">
+  $('#items').innerHTML = vis.map(p => `<div class="item" role="button" data-id="${esc(p.id)}" tabindex="0">
     <span class="dot" style="background:${COLOR(p.estado)}"></span><b>${esc(p.id)}</b>
     <div>${esc(p.direccion)}<small>${esc(p.estado)}${p.ultima_intervencion ? ', última intervención ' + fechaAR(p.ultima_intervencion) : ''}</small></div></div>`).join('')
     || (puestos.length
@@ -386,7 +397,11 @@ async function verDetalle(id) {
   devolverFormInterv();
   const p = puestos.find(x => x.id === id);
   document.querySelectorAll('.item').forEach(el => el.classList.toggle('sel', el.dataset.id === id));
-  mapa.setView([p.lat, p.lng], Math.max(mapa.getZoom(), 16));
+  const zoom = Math.max(mapa.getZoom(), 16);
+  if (matchMedia('(max-width: 900px)').matches) { // en celular la tarjeta tapa la mitad de abajo: el puesto va arriba
+    const pt = mapa.project([p.lat, p.lng], zoom).add([0, mapa.getSize().y * 0.3]);
+    mapa.setView(mapa.unproject(pt, zoom), zoom);
+  } else mapa.setView([p.lat, p.lng], zoom);
   const d = $('#detalle'); d.classList.add('on'); document.body.classList.remove('ver-lista');
   d.innerHTML = `<div class="chapa"><div class="id">${esc(p.id)}</div><div class="dir">${esc(p.direccion)}</div>
       <button class="cerrar" aria-label="Cerrar detalle" onclick="$('#detalle').classList.remove('on');mapa.invalidateSize()">✕</button></div>
@@ -399,7 +414,7 @@ async function verDetalle(id) {
       <input type="file" accept="image/*" hidden id="detNuevaFoto"></label>
     <button class="btn" id="detInterv">Cargar intervención</button><div id="detIntervBox"></div>
     <button class="btn-sec" id="detEditar">Editar datos</button>
-    <form id="fEditar"><label>Dirección <input name="direccion" required value="${esc(p.direccion)}"></label>
+    <form id="fEditar"><label>Dirección <input name="direccion" required pattern=".*\S.*" title="Escribí la dirección" value="${esc(p.direccion)}"></label>
       <label>Estado <select name="estado">${optEstado(p.estado)}</select></label>
       <label>Tamaño del gabinete <input name="tamano" maxlength="60" placeholder="Ej: 60 x 40 x 25 cm" value="${esc(p.tamano ?? '')}"></label>
       <label>Ubicación (lat, lng) <input name="coords" required value="${p.lat.toFixed(6)}, ${p.lng.toFixed(6)}"></label>
@@ -426,9 +441,9 @@ async function verDetalle(id) {
   };
   $('#detBorrar').onclick = async () => {
     if (!confirm(`¿Eliminar el puesto ${p.id} (${p.direccion})?\nSe borran también su foto y todas sus intervenciones. No se puede deshacer.`)) return;
-    if (p.foto) await sb.storage.from('fotos').remove([p.foto]);
     const { error } = await sb.from('puestos').delete().eq('id', p.id);
     if (error) return alert('No se pudo eliminar: ' + error.message);
+    if (p.foto) await sb.storage.from('fotos').remove([p.foto]); // después del puesto: si esto falla solo queda un archivo suelto
     $('#detalle').classList.remove('on'); mapa.invalidateSize(); await cargarPuestos();
   };
   $('#detInterv').onclick = () => {
@@ -541,7 +556,12 @@ function seguirMiPosicion() {
   const flecha = L.divIcon({ className: 'mi-pos', iconSize: [30, 30], iconAnchor: [15, 15],
     html: '<svg viewBox="0 0 30 30"><path d="M15 2 L26 27 L15 21 L4 27 Z" fill="#1a73e8" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg>' });
   let marca, circulo, centrado = false, ultima, brujula = false;
-  const girar = grados => { const svg = marca?.getElement()?.querySelector('svg'); if (svg && grados != null) svg.style.transform = `rotate(${grados}deg)`; };
+  let angulo = 0; // acumulado: de 359° a 1° gira 2°, no una vuelta entera
+  const girar = grados => {
+    const svg = marca?.getElement()?.querySelector('svg'); if (!svg || grados == null) return;
+    angulo += ((grados - angulo) % 360 + 540) % 360 - 180;
+    svg.style.transform = `rotate(${angulo}deg)`;
+  };
   navigator.geolocation?.watchPosition(({ coords: c }) => {
     ultima = [c.latitude, c.longitude];
     if (!marca) {
