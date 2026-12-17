@@ -1,0 +1,69 @@
+# Backup semanal + chequeo de mantenimiento.
+# Domingos 03:00 (Argentina). También se puede correr a mano: Actions > Backup semanal > Run workflow.
+name: Backup semanal
+on:
+  schedule:
+    - cron: '0 6 * * 0'
+  workflow_dispatch:
+
+permissions:
+  contents: write   # para guardar el informe mantenimiento/estado.md
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SUPABASE_URL: https://tasmmoifcgcychhhnqyk.supabase.co
+      SUPABASE_KEY: sb_publishable_AjvB7u2ulwDPz4sFuHUNjg_Q-iEb13y   # clave pública, la misma que usa la app
+      DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Revisar secretos
+        run: |
+          [ -n "$DB_URL" ] || { echo "::error::Falta el secreto SUPABASE_DB_URL"; exit 1; }
+          [ -n "$PASSPHRASE" ] || { echo "::error::Falta el secreto BACKUP_PASSPHRASE"; exit 1; }
+
+      - name: Copia de la base (esquema public, datos y estructura)
+        run: |
+          mkdir -p salida
+          docker run --rm -e DB_URL -v "$PWD/salida:/salida" postgres:17 \
+            sh -c 'pg_dump "$DB_URL" --schema=public --no-owner --no-privileges -Fc -f /salida/base.dump && \
+                   psql "$DB_URL" -At -c "select pg_database_size(current_database())" > /salida/tamano_base.txt'
+
+      - name: Copia de las fotos y chequeo de mantenimiento
+        run: |
+          npm install --no-save --silent @supabase/supabase-js@2
+          node .github/mantenimiento.mjs
+
+      - name: Cifrar
+        run: |
+          fecha=$(TZ=America/Argentina/Buenos_Aires date +%F)
+          tar -czf backup.tar.gz -C salida base.dump fotos
+          gpg --batch --yes --pinentry-mode loopback --passphrase "$PASSPHRASE" \
+              --symmetric --cipher-algo AES256 -o "backup-$fecha.tar.gz.gpg" backup.tar.gz
+          echo "ARCHIVO=backup-$fecha.tar.gz.gpg" >> "$GITHUB_ENV"
+
+      - name: Guardar backup (90 días)
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.ARCHIVO }}
+          path: ${{ env.ARCHIVO }}
+          retention-days: 90
+          compression-level: 0
+
+      - name: Guardar informe
+        run: |
+          git config user.name "backup-bot"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add mantenimiento/estado.md
+          git commit -m "Informe de mantenimiento $(TZ=America/Argentina/Buenos_Aires date +%F)" || true
+          git push
+
+      - name: Avisar si hay problemas
+        run: |
+          if grep -q "⚠️" mantenimiento/estado.md; then
+            echo "::error::El chequeo encontró problemas. Ver mantenimiento/estado.md"; exit 1
+          fi
