@@ -274,3 +274,18 @@ create trigger intervencion_fecha before insert or update of fecha on intervenci
   for each row execute function fecha_no_futura();
 
 revoke execute on function zona_al_mover(), fecha_no_futura() from public, anon, authenticated;
+
+-- ── Datos de la Planilla diaria del relevamiento (2027-01-01) ──
+alter table public.puestos
+  add column numero_planilla int unique check (numero_planilla > 0),
+  add column fecha_relevamiento date,
+  add column tipo_cable text check (btrim(tipo_cable) <> ''),
+  add column puntos_luz int check (puntos_luz >= 0);
+comment on column public.puestos.numero_planilla is 'N° de puesto en la Planilla diaria del relevamiento; único para no cargar dos veces el mismo';
+create or replace view public.puestos_mapa with (security_invoker = true) as
+  select id, zona, direccion, estado, tamano, foto, creado_en,
+    extensions.st_y(ubicacion::extensions.geometry) as lat,
+    extensions.st_x(ubicacion::extensions.geometry) as lng,
+    (select max(i.fecha) from public.intervenciones i where i.puesto_id = p.id) as ultima_intervencion,
+    numero_planilla, fecha_relevamiento, tipo_cable, puntos_luz
+  from public.puestos p;
