@@ -409,7 +409,10 @@ async function verDetalle(id) {
     <div class="det-cuerpo">
     <div><span class="estado"><span class="dot" style="background:${COLOR(p.estado)}"></span>${esc(p.estado)}</span>
       <div class="coords">${p.lat.toFixed(6)}, ${p.lng.toFixed(6)}, <a target="_blank" rel="noopener" href="https://www.google.com/maps?q=${p.lat},${p.lng}">ver en Google Maps</a></div>
-      <div class="coords">Tamaño del gabinete: ${p.tamano ? esc(p.tamano) : 'sin cargar'}</div></div>
+      <div class="coords">Tamaño del gabinete: ${p.tamano ? esc(p.tamano) : 'sin cargar'}</div>
+      ${p.tipo_cable ? `<div class="coords">Tipo de cable: ${esc(p.tipo_cable)}</div>` : ''}
+      ${p.puntos_luz != null ? `<div class="coords">Puntos de luz: ${p.puntos_luz}</div>` : ''}
+      ${p.fecha_relevamiento ? `<div class="coords">Relevado el ${fechaAR(p.fecha_relevamiento)}${p.numero_planilla ? `, N° de planilla ${p.numero_planilla}` : ''}</div>` : ''}</div>
     ${p.foto ? `<img id="detFoto" alt="Foto del puesto ${esc(p.id)}">` : '<div class="sin-foto">Sin foto</div>'}
     <div class="solo-edit" style="display:grid;gap:8px"><label class="btn-sec">${p.foto ? 'Cambiar foto' : 'Subir foto'}
       <input type="file" accept="image/*" hidden id="detNuevaFoto"></label>
